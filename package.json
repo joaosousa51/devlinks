@@ -1,0 +1,24 @@
+{
+  "name": "devlinks",
+  "version": "1.0.0",
+  "description": "Hub de links pessoal (estilo Linktree) com API REST, autenticação JWT, painel admin, página pública de perfil, temas e contagem de cliques",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node src/seed.js"
+  },
+  "keywords": ["linktree", "links", "profile", "jwt", "express"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "better-sqlite3": "^11.7.0",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.1",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1",
+    "uuid": "^11.0.3"
+  }
+}

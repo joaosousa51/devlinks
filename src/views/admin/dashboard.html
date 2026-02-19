@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel Admin - DevLinks</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <!-- Header -->
+  <header class="admin-header">
+    <span class="logo">⛓️ DevLinks</span>
+    <nav class="admin-nav">
+      <a href="#" class="tab-link active" data-tab="links">Links</a>
+      <a href="#" class="tab-link" data-tab="stats">Estatísticas</a>
+      <a href="#" class="tab-link" data-tab="profile">Perfil</a>
+      <a href="#" id="viewProfile" target="_blank" title="Ver página pública">👁️</a>
+      <button id="logoutBtn" title="Sair">Sair</button>
+    </nav>
+  </header>
+
+  <!-- Body -->
+  <main class="admin-body">
+
+    <!-- ===== LINKS TAB ===== -->
+    <section id="tab-links" class="tab-content active">
+      <h2 class="admin-section-title">Meus Links</h2>
+
+      <!-- Add Link Form -->
+      <div class="card add-link-form" id="addLinkForm">
+        <div class="form-row">
+          <div class="input-group">
+            <label for="newTitle">Título</label>
+            <input type="text" id="newTitle" placeholder="GitHub">
+          </div>
+          <div class="input-group">
+            <label for="newUrl">URL</label>
+            <input type="url" id="newUrl" placeholder="https://github.com/username">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="input-group">
+            <label for="newIcon">Ícone (emoji)</label>
+            <input type="text" id="newIcon" placeholder="🐙" maxlength="4">
+          </div>
+          <div class="input-group" style="display:flex;align-items:flex-end">
+            <button class="btn btn-primary btn-block" id="addLinkBtn">+ Adicionar Link</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Link List -->
+      <div id="linkList" class="link-list">
+        <div class="loading-container"><div class="spinner"></div></div>
+      </div>
+    </section>
+
+    <!-- ===== STATS TAB ===== -->
+    <section id="tab-stats" class="tab-content">
+      <h2 class="admin-section-title">Estatísticas</h2>
+
+      <div class="stats-grid" id="statsGrid">
+        <div class="card stat-card">
+          <div class="stat-number" id="statTotalClicks">-</div>
+          <div class="stat-label">Total de cliques</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-number" id="statRecentClicks">-</div>
+          <div class="stat-label">Últimos 7 dias</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-number" id="statTotalLinks">-</div>
+          <div class="stat-label">Total de links</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-bottom:16px;font-size:16px">Ranking de Cliques</h3>
+        <div id="clickRanking"></div>
+      </div>
+    </section>
+
+    <!-- ===== PROFILE TAB ===== -->
+    <section id="tab-profile" class="tab-content">
+      <h2 class="admin-section-title">Configurações do Perfil</h2>
+
+      <div class="card" style="margin-bottom:24px">
+        <div class="input-group">
+          <label for="displayName">Nome de exibição</label>
+          <input type="text" id="displayName">
+        </div>
+        <div class="input-group">
+          <label for="bio">Bio</label>
+          <textarea id="bio" rows="3" placeholder="Uma breve descrição sobre você..."></textarea>
+        </div>
+        <div class="input-group">
+          <label for="avatarUrl">URL do Avatar</label>
+          <input type="url" id="avatarUrl" placeholder="https://example.com/avatar.jpg">
+        </div>
+        <button class="btn btn-primary" id="saveProfileBtn">Salvar perfil</button>
+      </div>
+
+      <div class="card">
+        <label style="font-size:13px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:12px">Tema</label>
+        <div class="theme-grid" id="themeGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Edit Modal -->
+  <div class="modal-overlay" id="editModal">
+    <div class="modal">
+      <h2>Editar Link</h2>
+      <input type="hidden" id="editId">
+      <div class="input-group">
+        <label for="editTitle">Título</label>
+        <input type="text" id="editTitle">
+      </div>
+      <div class="input-group">
+        <label for="editUrl">URL</label>
+        <input type="url" id="editUrl">
+      </div>
+      <div class="input-group">
+        <label for="editIcon">Ícone</label>
+        <input type="text" id="editIcon" maxlength="4">
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="cancelEdit">Cancelar</button>
+        <button class="btn btn-primary" id="saveEdit">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    let currentUser = null;
+    let links = [];
+
+    // ===== Init =====
+    async function init() {
+      try {
+        const { user } = await API.me();
+        currentUser = user;
+        document.getElementById('viewProfile').href = `/${user.username}`;
+        await loadLinks();
+        loadProfile();
+        loadThemes();
+      } catch (err) {
+        window.location.href = '/login';
+      }
+    }
+
+    // ===== Tabs =====
+    document.querySelectorAll('.tab-link').forEach(link => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        const tab = link.dataset.tab;
+        if (!tab) return;
+
+        document.querySelectorAll('.tab-link').forEach(l => l.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+        link.classList.add('active');
+        document.getElementById(`tab-${tab}`).classList.add('active');
+
+        if (tab === 'stats') loadStats();
+      });
+    });
+
+    // ===== Links =====
+    async function loadLinks() {
+      try {
+        const data = await API.getLinks();
+        links = data.links;
+        renderLinks();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function renderLinks() {
+      const container = document.getElementById('linkList');
+
+      if (links.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="icon">🔗</div>
+            <h3>Nenhum link ainda</h3>
+            <p>Adicione seu primeiro link usando o formulário acima.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = links.map((link, i) => `
+        <div class="card link-item" data-id="${link.id}" draggable="true">
+          <span class="link-drag-handle">⠿</span>
+          <div class="link-info">
+            <h4>${link.icon || '🔗'} ${escapeHtml(link.title)}</h4>
+            <span>${escapeHtml(link.url)}</span>
+          </div>
+          <div class="link-clicks">
+            <span>📊 ${link.clicks}</span>
+          </div>
+          <label class="toggle" title="${link.is_active ? 'Ativo' : 'Inativo'}">
+            <input type="checkbox" ${link.is_active ? 'checked' : ''} onchange="toggleLink('${link.id}', this.checked)">
+            <span class="toggle-slider"></span>
+          </label>
+          <div class="link-actions">
+            <button onclick="editLink('${link.id}')" title="Editar">✏️</button>
+            <button class="delete" onclick="deleteLink('${link.id}')" title="Excluir">🗑️</button>
+          </div>
+        </div>
+      `).join('');
+
+      // Setup drag and drop
+      setupDragAndDrop();
+    }
+
+    // Add Link
+    document.getElementById('addLinkBtn').addEventListener('click', async () => {
+      const title = document.getElementById('newTitle').value.trim();
+      const url = document.getElementById('newUrl').value.trim();
+      const icon = document.getElementById('newIcon').value.trim();
+
+      if (!title || !url) {
+        showToast('Preencha título e URL', 'error');
+        return;
+      }
+
+      try {
+        await API.createLink({ title, url, icon: icon || '🔗' });
+        document.getElementById('newTitle').value = '';
+        document.getElementById('newUrl').value = '';
+        document.getElementById('newIcon').value = '';
+        await loadLinks();
+        showToast('Link adicionado!');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    // Toggle Link active
+    async function toggleLink(id, active) {
+      try {
+        await API.updateLink(id, { is_active: active ? 1 : 0 });
+        showToast(active ? 'Link ativado' : 'Link desativado');
+      } catch (err) {
+        showToast(err.message, 'error');
+        loadLinks();
+      }
+    }
+
+    // Delete Link
+    async function deleteLink(id) {
+      if (!confirm('Tem certeza que deseja excluir este link?')) return;
+      try {
+        await API.deleteLink(id);
+        await loadLinks();
+        showToast('Link removido');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // Edit Link
+    function editLink(id) {
+      const link = links.find(l => l.id === id);
+      if (!link) return;
+
+      document.getElementById('editId').value = link.id;
+      document.getElementById('editTitle').value = link.title;
+      document.getElementById('editUrl').value = link.url;
+      document.getElementById('editIcon').value = link.icon;
+      document.getElementById('editModal').classList.add('active');
+    }
+
+    document.getElementById('cancelEdit').addEventListener('click', () => {
+      document.getElementById('editModal').classList.remove('active');
+    });
+
+    document.getElementById('editModal').addEventListener('click', (e) => {
+      if (e.target === document.getElementById('editModal')) {
+        document.getElementById('editModal').classList.remove('active');
+      }
+    });
+
+    document.getElementById('saveEdit').addEventListener('click', async () => {
+      const id = document.getElementById('editId').value;
+      const title = document.getElementById('editTitle').value.trim();
+      const url = document.getElementById('editUrl').value.trim();
+      const icon = document.getElementById('editIcon').value.trim();
+
+      if (!title || !url) {
+        showToast('Preencha título e URL', 'error');
+        return;
+      }
+
+      try {
+        await API.updateLink(id, { title, url, icon });
+        document.getElementById('editModal').classList.remove('active');
+        await loadLinks();
+        showToast('Link atualizado!');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    // Drag and Drop
+    function setupDragAndDrop() {
+      const items = document.querySelectorAll('.link-item');
+      let dragItem = null;
+
+      items.forEach(item => {
+        item.addEventListener('dragstart', (e) => {
+          dragItem = item;
+          item.style.opacity = '0.5';
+          e.dataTransfer.effectAllowed = 'move';
+        });
+
+        item.addEventListener('dragend', () => {
+          item.style.opacity = '1';
+          dragItem = null;
+          document.querySelectorAll('.link-item').forEach(i => i.style.borderTop = '');
+        });
+
+        item.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          if (item !== dragItem) {
+            item.style.borderTop = '2px solid var(--primary)';
+          }
+        });
+
+        item.addEventListener('dragleave', () => {
+          item.style.borderTop = '';
+        });
+
+        item.addEventListener('drop', async (e) => {
+          e.preventDefault();
+          item.style.borderTop = '';
+
+          if (!dragItem || dragItem === item) return;
+
+          const container = document.getElementById('linkList');
+          const allItems = [...container.querySelectorAll('.link-item')];
+          const fromIndex = allItems.indexOf(dragItem);
+          const toIndex = allItems.indexOf(item);
+
+          if (fromIndex < toIndex) {
+            item.after(dragItem);
+          } else {
+            item.before(dragItem);
+          }
+
+          // Build new order
+          const newItems = [...container.querySelectorAll('.link-item')];
+          const order = newItems.map((el, i) => ({
+            id: el.dataset.id,
+            position: i
+          }));
+
+          try {
+            await API.reorderLinks(order);
+            await loadLinks();
+          } catch (err) {
+            showToast('Erro ao reordenar', 'error');
+          }
+        });
+      });
+    }
+
+    // ===== Stats =====
+    async function loadStats() {
+      try {
+        const stats = await API.getStats();
+        document.getElementById('statTotalClicks').textContent = stats.total_clicks;
+        document.getElementById('statRecentClicks').textContent = stats.recent_clicks_7d;
+        document.getElementById('statTotalLinks').textContent = stats.total_links;
+
+        // Render click ranking
+        const ranking = document.getElementById('clickRanking');
+        if (stats.links_by_clicks.length === 0) {
+          ranking.innerHTML = '<p style="color:var(--text-muted);font-size:14px">Nenhum dado ainda.</p>';
+          return;
+        }
+
+        const maxClicks = Math.max(...stats.links_by_clicks.map(l => l.clicks), 1);
+        ranking.innerHTML = stats.links_by_clicks.map(link => `
+          <div style="margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px">
+              <span style="font-weight:600">${escapeHtml(link.title)}</span>
+              <span style="color:var(--text-muted)">${link.clicks} cliques</span>
+            </div>
+            <div style="height:8px;background:var(--border);border-radius:4px;overflow:hidden">
+              <div style="height:100%;width:${(link.clicks / maxClicks) * 100}%;background:var(--primary);border-radius:4px;transition:width 0.5s"></div>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // ===== Profile =====
+    function loadProfile() {
+      if (!currentUser) return;
+      document.getElementById('displayName').value = currentUser.display_name || '';
+      document.getElementById('bio').value = currentUser.bio || '';
+      document.getElementById('avatarUrl').value = currentUser.avatar_url || '';
+    }
+
+    document.getElementById('saveProfileBtn').addEventListener('click', async () => {
+      try {
+        const { user } = await API.updateProfile({
+          display_name: document.getElementById('displayName').value.trim(),
+          bio: document.getElementById('bio').value.trim(),
+          avatar_url: document.getElementById('avatarUrl').value.trim()
+        });
+        currentUser = { ...currentUser, ...user };
+        showToast('Perfil atualizado!');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    // Themes
+    const themeColors = {
+      default: 'linear-gradient(135deg, #6c5ce7, #a78bfa)',
+      dark: 'linear-gradient(135deg, #1a1a2e, #2d2d44)',
+      ocean: 'linear-gradient(135deg, #0c1222, #00b4d8)',
+      forest: 'linear-gradient(135deg, #0d1f0d, #4ade80)',
+      sunset: 'linear-gradient(135deg, #1a0520, #f472b6)',
+      neon: 'linear-gradient(135deg, #0a0a0a, #00ff88)',
+      minimal: 'linear-gradient(135deg, #ffffff, #e0e0e0)',
+      retro: 'linear-gradient(135deg, #fdf6e3, #d4641d)'
+    };
+
+    const themeNames = {
+      default: 'Padrão', dark: 'Escuro', ocean: 'Oceano', forest: 'Floresta',
+      sunset: 'Pôr do Sol', neon: 'Neon', minimal: 'Minimal', retro: 'Retrô'
+    };
+
+    function loadThemes() {
+      const grid = document.getElementById('themeGrid');
+      grid.innerHTML = Object.entries(themeColors).map(([id, color]) => `
+        <div class="theme-option ${currentUser?.theme === id ? 'active' : ''}" data-theme-id="${id}" onclick="selectTheme('${id}')">
+          <div class="theme-preview" style="background:${color}"></div>
+          <span>${themeNames[id]}</span>
+        </div>
+      `).join('');
+    }
+
+    async function selectTheme(themeId) {
+      try {
+        const { user } = await API.updateProfile({ theme: themeId });
+        currentUser = { ...currentUser, ...user };
+
+        document.querySelectorAll('.theme-option').forEach(el => {
+          el.classList.toggle('active', el.dataset.themeId === themeId);
+        });
+
+        showToast(`Tema "${themeNames[themeId]}" aplicado!`);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // ===== Logout =====
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await API.logout();
+      window.location.href = '/login';
+    });
+
+    // ===== Utilities =====
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // Init
+    init();
+  </script>
+</body>
+</html>

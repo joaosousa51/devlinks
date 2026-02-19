@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DevLinks</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
+</head>
+<body>
+  <div class="profile-page" id="profilePage">
+    <div class="loading-container" id="loading">
+      <div class="spinner"></div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    async function loadProfile() {
+      const username = window.location.pathname.slice(1).toLowerCase();
+      const page = document.getElementById('profilePage');
+      const loading = document.getElementById('loading');
+
+      try {
+        const { user, links } = await API.getProfile(username);
+
+        // Apply theme
+        document.documentElement.setAttribute('data-theme', user.theme || 'default');
+
+        // Update page title and meta
+        document.title = `${user.display_name || user.username} - DevLinks`;
+
+        // Build avatar
+        let avatarContent;
+        if (user.avatar_url) {
+          avatarContent = `<img src="${user.avatar_url}" alt="${user.display_name}" onerror="this.parentElement.textContent='${(user.display_name || user.username).charAt(0).toUpperCase()}'">`;
+        } else {
+          avatarContent = (user.display_name || user.username).charAt(0).toUpperCase();
+        }
+
+        // Render profile
+        loading.style.display = 'none';
+        page.innerHTML = `
+          <div class="profile-avatar">${avatarContent}</div>
+          <h1 class="profile-name">${escapeHtml(user.display_name || user.username)}</h1>
+          ${user.bio ? `<p class="profile-bio">${escapeHtml(user.bio)}</p>` : ''}
+
+          <div class="profile-links">
+            ${links.map(link => `
+              <a href="#" class="profile-link" data-id="${link.id}" data-url="${escapeHtml(link.url)}" onclick="handleClick(event, this)">
+                ${link.icon ? `<span>${link.icon}</span>` : ''} ${escapeHtml(link.title)}
+              </a>
+            `).join('')}
+          </div>
+
+          ${links.length === 0 ? '<p class="profile-bio">Nenhum link disponível ainda.</p>' : ''}
+
+          <div class="profile-footer">
+            Feito com <a href="/">⛓️ DevLinks</a>
+          </div>
+        `;
+      } catch (err) {
+        loading.style.display = 'none';
+        page.innerHTML = `
+          <div class="not-found">
+            <h1>404</h1>
+            <p>Perfil não encontrado.</p>
+            <a href="/" class="btn btn-primary">Voltar ao início</a>
+          </div>
+        `;
+      }
+    }
+
+    async function handleClick(e, el) {
+      e.preventDefault();
+      const id = el.dataset.id;
+      const url = el.dataset.url;
+
+      // Register click in background
+      try {
+        fetch(`/api/links/${id}/click`, { method: 'POST' });
+      } catch (err) {
+        // Don't block navigation on error
+      }
+
+      // Navigate to the URL
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    loadProfile();
+  </script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Criar conta - DevLinks</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="auth-container">
+    <div class="auth-box">
+      <h1>⛓️ DevLinks</h1>
+      <p class="subtitle">Crie sua página de links</p>
+
+      <div id="alert" class="alert alert-error" style="display:none"></div>
+
+      <form id="registerForm">
+        <div class="input-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" required placeholder="meu_username" pattern="[a-zA-Z0-9_-]+" minlength="3" maxlength="30" autocomplete="username">
+        </div>
+        <div class="input-group">
+          <label for="display_name">Nome de exibição</label>
+          <input type="text" id="display_name" name="display_name" placeholder="Seu Nome" autocomplete="name">
+        </div>
+        <div class="input-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" required placeholder="seu@email.com" autocomplete="email">
+        </div>
+        <div class="input-group">
+          <label for="password">Senha</label>
+          <input type="password" id="password" name="password" required placeholder="Mínimo 6 caracteres" minlength="6" autocomplete="new-password">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="submitBtn">Criar conta</button>
+      </form>
+
+      <div class="auth-footer">
+        Já tem conta? <a href="/login">Entrar</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    const form = document.getElementById('registerForm');
+    const alert = document.getElementById('alert');
+    const submitBtn = document.getElementById('submitBtn');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      alert.style.display = 'none';
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Criando...';
+
+      try {
+        await API.register({
+          username: document.getElementById('username').value,
+          display_name: document.getElementById('display_name').value,
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value
+        });
+        window.location.href = '/admin';
+      } catch (err) {
+        alert.textContent = err.message;
+        alert.style.display = 'block';
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Criar conta';
+      }
+    });
+  </script>
+</body>
+</html>
